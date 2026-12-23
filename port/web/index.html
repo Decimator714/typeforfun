@@ -31,7 +31,8 @@ if (location.hostname === 'typeforfun.website-factory.net') {
   ph.src = '/t/static/array.js'; ph.async = true;      // PostHog, passed through this site's own address
   ph.onload = () => window.posthog && posthog.init('phc_zzAphuVomymJpra2wtKZ639XXhbwwDRzABiJRcnqHdPb', {
     api_host: '/t', ui_host: 'https://us.posthog.com', person_profiles: 'identified_only',
-    session_recording: { maskAllInputs: true, captureCanvas: { recordCanvas: true, canvasFps: 4, canvasQuality: '0.4' } },      // the game is drawn on a canvas, which replays skip unless asked mask_all_element_attributes: true,
+    session_recording: { maskAllInputs: true, captureCanvas: { recordCanvas: true, canvasFps: 4, canvasQuality: '0.4' } },      // the game is drawn on a canvas, which replays skip unless asked
+    mask_all_element_attributes: true,
   });
   document.head.appendChild(ph);
 }
