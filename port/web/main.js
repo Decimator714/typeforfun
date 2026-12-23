@@ -13,11 +13,13 @@ function emit(type, a, b, c) {
 }
 function reply(v) { ring[5] = v; Atomics.add(ring, 4, 1); Atomics.notify(ring, 4); }
 
+let hdBytes = null;
 let screenBytes = null, palette = null, image = null, out32 = null, W = 640, H = 480;
 function frame() {
   if (screenBytes) {
     for (let i = 0, n = W * H; i < n; i++) out32[i] = palette[screenBytes[i]];
     ctx.putImageData(image, 0, 0);
+    if (HD.on) HD.draw(hdBytes || (hdBytes = new Uint8Array(image.data.buffer)), W, H);
   }
   requestAnimationFrame(frame);
 }
@@ -25,6 +27,7 @@ function fit() {
   const frame = document.getElementById('frame'), extra = frame.offsetHeight - canvas.offsetHeight;      // menu bar and anything else around the picture
   const s = Math.max(0.3, Math.min(innerWidth / W, (innerHeight - Math.max(0, extra)) / H));              // as large as fits, keeping 4:3
   canvas.style.width = Math.floor(W * s) + 'px'; canvas.style.height = Math.floor(H * s) + 'px';
+  HD.resize(Math.floor(W * s), Math.floor(H * s));
   document.getElementById('login').style.transform = 'scale(' + Math.floor(W * s) / W + ')';
 }
 addEventListener('resize', fit);
@@ -228,6 +231,16 @@ function showBox(d) {
 let actx = null, masterVol = 1; const adevs = new Map();
 // mute button (top right). Remembered per browser; "?mute=1" in the address starts muted (used for automated tests)
 let muted = new URLSearchParams(location.search).get('mute') === '1' || localStorage.getItem('tff-muted') === '1', master = null;
+// picture smoothing, left of the mute button: each click steps Off -> Soft -> Edges -> Edges+; off until chosen, and remembered
+{
+  const b = document.getElementById('hd-btn');
+  const NAMES = { off: ['', 'Original pixels'], soft: ['S', 'Soft: smooth and sharpened'], edges: ['E', 'Edges: diagonals redrawn'], 'edges+': ['E+', 'Edges+: all slopes and curves redrawn'] };
+  if (HD.init(canvas)) {
+    const show = () => { b.setAttribute('aria-pressed', HD.on); b.dataset.mode = NAMES[HD.mode][0]; b.title = 'Picture: ' + NAMES[HD.mode][1] + ' (click for the next look)'; };
+    const saved = localStorage.getItem('tff-hd'); HD.set(saved === '1' ? 'edges+' : saved || 'off'); show(); b.hidden = false;
+    b.onclick = e => { e.stopPropagation(); localStorage.setItem('tff-hd', HD.next()); show(); focusGame(); };
+  }
+}
 function showMute() { const b = document.getElementById('mute'); b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; b.title = muted ? 'Sound is off (click to turn on)' : 'Sound is on (click to mute)'; b.setAttribute('aria-pressed', muted); if (master) master.gain.value = muted ? 0 : 1; }
 document.getElementById('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('tff-muted', muted ? '1' : '0'); showMute(); if (document.getElementById('start').style.display === 'none') focusGame(); };
 showMute();
