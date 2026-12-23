@@ -1,0 +1,28 @@
+# --- secrets and private data: never commit ---
+# Terraform state holds the secret that guards the score server
+*.tfstate
+*.tfstate.*
+*.tfvars
+# private key + certificate of the local HTTPS test server, and this PC's network address
+port/certs/
+# local accounts (password hashes), log-in sessions and scores
+port/scores/
+.env
+.env.*
+
+# --- the game itself: bring your own copy ---
+# original game files (plus the Microsoft / installer files that came with them)
+native/tff/
+# the program translated from TFF32.EXE, its disassembly and traces (rebuilt by port/tools/translate.py)
+port/build/
+
+# --- generated, can be rebuilt ---
+port/deploy/.terraform/
+port/deploy/.build/
+native/shim/*.obj
+native/shim/*.lib
+native/shim/*.exp
+native/shim/*.dll
+__pycache__/
+*.pyc
+*.log
