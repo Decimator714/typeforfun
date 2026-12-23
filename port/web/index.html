@@ -24,6 +24,18 @@
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
+<!-- Visitor statistics (PostHog), only on the public site. Typed text is never recorded: the log-in boxes are excluded and all inputs are masked. -->
+<script>
+if (location.hostname === 'typeforfun.website-factory.net') {
+  const ph = document.createElement('script');
+  ph.src = '/t/static/array.js'; ph.async = true;      // PostHog, passed through this site's own address
+  ph.onload = () => window.posthog && posthog.init('phc_zzAphuVomymJpra2wtKZ639XXhbwwDRzABiJRcnqHdPb', {
+    api_host: '/t', ui_host: 'https://us.posthog.com', person_profiles: 'identified_only',
+    session_recording: { maskAllInputs: true, captureCanvas: { recordCanvas: true, canvasFps: 4, canvasQuality: '0.4' } },      // the game is drawn on a canvas, which replays skip unless asked mask_all_element_attributes: true,
+  });
+  document.head.appendChild(ph);
+}
+</script>
 <style>
   html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 13px "Segoe UI", Tahoma, sans-serif; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -83,7 +95,7 @@
   <div id="stage">
     <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
     <!-- log-in boxes drawn over the game's own "Enter your name." panel; sizes are in game pixels and scale with the canvas -->
-    <form id="login" autocomplete="on">
+    <form id="login" class="ph-no-capture" autocomplete="on">
       <input id="user" name="username" maxlength="15" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Name">
       <div id="plate">
         <input id="pass" name="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Password" aria-label="Password">

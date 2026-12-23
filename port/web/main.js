@@ -106,6 +106,7 @@ $('login').onsubmit = async e => {
   loggingIn = false;
   if (status === 200) {
     account = j.username; emit(6, 0, 0, 0);
+    if (window.posthog && posthog.capture) posthog.capture(j.created ? 'account_created' : 'logged_in');      // no name is sent
     showKnown(j.created ? 'Account created. Welcome, ' + account + '!' : 'Welcome back, ' + account + '!');
     typeName(); focusGame();
   } else { busy(false); say(j.message || 'Could not log in.'); $('pass').focus(); $('pass').select(); }
