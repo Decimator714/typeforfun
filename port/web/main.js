@@ -236,6 +236,7 @@ function showBox(d) {
 let actx = null, masterVol = 1; const adevs = new Map();
 // mute button (top right). Remembered per browser; "?mute=1" in the address starts muted (used for automated tests)
 let muted = new URLSearchParams(location.search).get('mute') === '1' || localStorage.getItem('tff-muted') === '1', master = null;
+let volume = Math.min(100, Math.max(1, parseInt(localStorage.getItem('tff-vol') ?? '100', 10) || 100));   // 1..100, remembered
 // picture smoothing, left of the mute button: each click steps Off -> Soft -> Edges -> Edges+; off until chosen, and remembered
 {
   const b = document.getElementById('hd-btn');
@@ -246,8 +247,20 @@ let muted = new URLSearchParams(location.search).get('mute') === '1' || localSto
     b.onclick = e => { e.stopPropagation(); localStorage.setItem('tff-hd', HD.next()); show(); focusGame(); };
   }
 }
-function showMute() { const b = document.getElementById('mute'); b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; b.title = muted ? 'Sound is off (click to turn on)' : 'Sound is on (click to mute)'; b.setAttribute('aria-pressed', muted); if (master) master.gain.value = muted ? 0 : 1; }
-document.getElementById('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('tff-muted', muted ? '1' : '0'); showMute(); if (document.getElementById('start').style.display === 'none') focusGame(); };
+function showMute() { const b = document.getElementById('mute'); b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; b.title = muted ? 'Sound is off (click to turn on)' : 'Sound is on (click to mute)'; b.setAttribute('aria-pressed', muted); if (master) master.gain.value = muted ? 0 : (volume / 100) ** 2;
+  const s = document.getElementById('vol'); s.value = muted ? 0 : volume; document.getElementById('vol-num').textContent = (muted ? 0 : volume) + '%'; }
+// first click on the speaker opens a volume slider under it; clicking the speaker again while it is open mutes / unmutes.
+// The slider at 0 counts as muted. Anything clicked elsewhere closes it and hands the keyboard back to the game.
+{
+  const b = document.getElementById('mute'), pop = document.getElementById('vol-pop'), s = document.getElementById('vol');
+  const back = () => { if (document.getElementById('start').style.display === 'none') focusGame(); };
+  const save = () => { localStorage.setItem('tff-muted', muted ? '1' : '0'); localStorage.setItem('tff-vol', volume); showMute(); };
+  b.onclick = e => { e.stopPropagation(); if (pop.hidden) pop.hidden = false; else { muted = !muted; if (!muted && volume < 5) volume = 100; save(); } back(); };
+  s.oninput = () => { const v = +s.value; muted = v === 0; if (v > 0) volume = v; save(); };
+  s.onchange = back;
+  for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) pop.addEventListener(ev, e => e.stopPropagation());
+  addEventListener('pointerdown', e => { if (!pop.hidden && e.target !== b && !pop.contains(e.target)) { pop.hidden = true; back(); } }, true);
+}
 showMute();
 function initAudio() { try {
   // iPhone: count as media playback, so the ring/silent switch on the side does not silence the game
