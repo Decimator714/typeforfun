@@ -78,7 +78,12 @@ let account = null, atLogin = false, named = false, gameKeys = false, startGame;
 const started = new Promise(res => { startGame = res; });
 // Starts by itself. Browsers keep sound off until the first click or key press, so sound joins in from then on.
 addEventListener('load', () => { $('start').style.display = 'none'; initAudio(); focusGame(); startGame(); });
-for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => { if (actx && actx.state === 'suspended') actx.resume(); }, true);
+// phones (iPhone above all) only let sound start from inside a tap, and stop it again after a call or app switch ("interrupted")
+for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(ev, () => {
+  if (!actx || actx.state === 'running') return;
+  actx.resume();
+  try { const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start(0); } catch (e) { }
+}, true);
 async function api(path, body) {
   try {
     const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -244,7 +249,10 @@ let muted = new URLSearchParams(location.search).get('mute') === '1' || localSto
 function showMute() { const b = document.getElementById('mute'); b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; b.title = muted ? 'Sound is off (click to turn on)' : 'Sound is on (click to mute)'; b.setAttribute('aria-pressed', muted); if (master) master.gain.value = muted ? 0 : 1; }
 document.getElementById('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('tff-muted', muted ? '1' : '0'); showMute(); if (document.getElementById('start').style.display === 'none') focusGame(); };
 showMute();
-function initAudio() { try { actx = new AudioContext(); master = actx.createGain(); master.connect(actx.destination); showMute(); } catch (e) { console.log('no audio', e); } }
+function initAudio() { try {
+  // iPhone: count as media playback, so the ring/silent switch on the side does not silence the game
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.connect(actx.destination); showMute(); } catch (e) { console.log('no audio', e); } }
 function schedule(d, item, offset) {
   const src = actx.createBufferSource(); src.buffer = item.buffer; src.connect(d.gain);
   const at = Math.max(actx.currentTime + 0.03, d.next); src.start(at, offset || 0);
@@ -259,8 +267,10 @@ function audioMsg(m) {
   const d = adevs.get(m.dev); if (!d) return;
   if (m.op === 'write') {
     const bps = d.bits >> 3, frames = Math.floor(m.data.length / (bps * d.channels)); if (!frames) return;
-    const buffer = actx.createBuffer(d.channels, frames * m.loops, d.rate), v = new DataView(m.data.buffer, m.data.byteOffset, m.data.byteLength);
-    for (let c = 0; c < d.channels; c++) { const out = buffer.getChannelData(c); for (let l = 0; l < m.loops; l++) for (let i = 0; i < frames; i++) { const o = (i * d.channels + c) * bps; out[l * frames + i] = bps === 1 ? (m.data[o] - 128) / 128 : v.getInt16(o, true) / 32768; } }
+    const v = new DataView(m.data.buffer, m.data.byteOffset, m.data.byteLength);
+    let buffer, up = 1;                           // some phone browsers refuse slow sample rates: repeat each sample to double or quadruple the rate
+    for (; ; up *= 2) { try { buffer = actx.createBuffer(d.channels, frames * m.loops * up, d.rate * up); break; } catch (e) { if (up >= 4) return; } }
+    for (let c = 0; c < d.channels; c++) { const out = buffer.getChannelData(c); for (let l = 0; l < m.loops; l++) for (let i = 0; i < frames; i++) { const o = (i * d.channels + c) * bps, s = bps === 1 ? (m.data[o] - 128) / 128 : v.getInt16(o, true) / 32768; for (let u = 0; u < up; u++) out[(l * frames + i) * up + u] = s; } }
     if (actx.state !== 'running') return;        // not allowed to play yet: skip, so nothing piles up and bursts out later
     const item = { buffer, src: null, at: -1 };   // at < 0: written while paused, never scheduled
     if (d.pausedAt < 0 && d.items.length > 8) d.items = d.items.filter(it => it.at < 0 || it.at + it.buffer.duration > actx.currentTime);   // forget what has finished playing
